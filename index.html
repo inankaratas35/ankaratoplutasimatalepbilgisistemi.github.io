@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ankara Toplu Taşıma Talep Tahmin Bilgi Sistemi</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+<style>
+body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #0f172a; color: #f8fafc; }
+.chart-container { position: relative; width: 100%; max-width: 800px; margin-left: auto; margin-right: auto; height: 350px; max-height: 400px; }
+.plotly-container { width: 100%; height: 350px; }
+@media (min-width: 768px) { .chart-container, .plotly-container { height: 400px; } }
+.glass-card { background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.1); }
+.flow-arrow { display: flex; align-items: center; justify-content: center; font-size: 2rem; color: #06b6d4; padding: 1rem; }
+.loader { border-top-color: #06b6d4; -webkit-animation: spinner 1.5s linear infinite; animation: spinner 1.5s linear infinite; }
+@keyframes spinner { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+</style>
+</head>
+<body class="antialiased p-4 md:p-8">
+
+<div class="max-w-7xl mx-auto space-y-12">
+    <header class="text-center space-y-4 py-12 border-b border-slate-700">
+        <h3 class="text-cyan-400 font-semibold tracking-widest uppercase text-sm">YBS 312 – Bilgi Sistemleri Analizi ve Tasarımı | Final Projesi</h3>
+        <h1 class="text-4xl md:text-6xl font-bold text-white tracking-tight">Ankara Toplu Taşıma<br><span class="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-blue-500">Talep Tahmin Bilgi Sistemi</span></h1>
+        <p class="max-w-3xl mx-auto text-slate-400 text-lg">EGO Genel Müdürlüğü için veri odaklı, makine öğrenmesi destekli yolcu talebi ve kapasite optimizasyon projesi analizi.</p>
+    </header>
+
+    <section class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <div class="glass-card rounded-2xl p-8 lg:col-span-2 shadow-xl shadow-cyan-900/20">
+            <h2 class="text-2xl font-bold mb-4 text-cyan-300">1. Problem Tanımı</h2>
+            <p class="text-slate-300 leading-relaxed mb-6">
+                Ankara sınırları içerisinde (özellikle M1-M2-M3 Metro hatları ve ana arter otobüs güzergahlarında) <strong>pik saatlerde yaşanan aşırı yoğunluk</strong>, sefer saatlerinin dinamik olmaması sebebiyle atıl kapasite oluşumu ve kaynak israfıdır. Mevcut sistem, anlık değişimlere (hava durumu, etkinlikler, trafik kazaları) uyum sağlayamamaktadır.
+            </p>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div class="bg-slate-800 p-4 rounded-xl border-l-4 border-orange-500">
+                    <div class="text-4xl font-bold text-white mb-1">1.4M+</div>
+                    <div class="text-sm text-slate-400">Günlük Yolcu Hareketi</div>
+                </div>
+                <div class="bg-slate-800 p-4 rounded-xl border-l-4 border-cyan-500">
+                    <div class="text-4xl font-bold text-white mb-1">%85</div>
+                    <div class="text-sm text-slate-400">Pik Saat Kapasite Aşımı</div>
+                </div>
+                <div class="bg-slate-800 p-4 rounded-xl border-l-4 border-blue-500">
+                    <div class="text-4xl font-bold text-white mb-1">15dk</div>
+                    <div class="text-sm text-slate-400">Ort. Fazladan Bekleme</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="glass-card rounded-2xl p-8 shadow-xl">
+            <h2 class="text-2xl font-bold mb-4 text-cyan-300">2. Paydaş Analizi</h2>
+            <ul class="space-y-4">
+                <li class="flex items-start">
+                    <span class="text-cyan-400 text-xl mr-3">●</span>
+                    <div><strong class="text-white">EGO Genel Müdürlüğü:</strong> <span class="text-sm text-slate-400 block">Sistem sahibi, stratejik karar alıcı, bütçe yöneticisi.</span></div>
+                </li>
+                <li class="flex items-start">
+                    <span class="text-blue-400 text-xl mr-3">●</span>
+                    <div><strong class="text-white">Ankara Halkı (Yolcular):</strong> <span class="text-sm text-slate-400 block">Son kullanıcı, hizmet kalitesinden doğrudan etkilenenler.</span></div>
+                </li>
+                <li class="flex items-start">
+                    <span class="text-orange-400 text-xl mr-3">●</span>
+                    <div><strong class="text-white">ABB Ulaşım Dairesi:</strong> <span class="text-sm text-slate-400 block">Trafik yönetimi ve sinyalizasyon entegrasyonu.</span></div>
+                </li>
+                <li class="flex items-start">
+                    <span class="text-slate-400 text-xl mr-3">●</span>
+                    <div><strong class="text-white">Veri Sağlayıcılar:</strong> <span class="text-sm text-slate-400 block">E-Kent (Ankarakart), Meteoroloji, Operatörler.</span></div>
+                </li>
+            </ul>
+        </div>
+    </section>
+
+    <section class="glass-card rounded-2xl p-8 shadow-xl">
+        <h2 class="text-2xl font-bold mb-6 text-cyan-300 text-center">5. Zaman Çizelgesine Göre Talep Analizi (Kızılay & Çayyolu Örneği)</h2>
+        <p class="text-center text-slate-400 mb-8 max-w-4xl mx-auto">Sistem gereksinimlerini belirlemek için öncelikle yolcu davranışlarını anlamak gerekir. Aşağıdaki grafik, Ankara'daki tipik bir hafta içi gününde ana transfer merkezlerindeki saatlik yoğunluğu göstermektedir. Bu veri, yapay zeka modellerinin temelini oluşturacaktır.</p>
+        <div class="chart-container">
+            <canvas id="demandLineChart"></canvas>
+        </div>
+        
+        <!-- Gemini AI Insight Button -->
+        <div class="mt-8 flex flex-col items-center">
+            <button id="btnInsightDemand" class="bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-500 hover:to-blue-500 text-white font-semibold py-2 px-6 rounded-full shadow-lg shadow-purple-500/30 transition-all flex items-center gap-2">
+                <span>✨</span> Verileri Yapay Zeka ile Yorumla
+            </button>
+            <div id="demandInsightResult" class="hidden mt-4 p-4 bg-slate-800/80 border border-purple-500/50 rounded-xl max-w-3xl w-full text-slate-300 text-sm leading-relaxed relative">
+                <div id="insightLoader" class="hidden absolute inset-0 flex items-center justify-center bg-slate-800/90 rounded-xl z-10">
+                    <div class="inline-block w-8 h-8 border-4 border-solid rounded-full loader"></div>
+                </div>
+                <p id="insightText"></p>
+            </div>
+        </div>
+    </section>
+
+    <!-- NEW SECTION: Gemini AI Scenario Simulator -->
+    <section class="glass-card rounded-2xl p-8 shadow-xl border border-cyan-500/30 bg-gradient-to-b from-slate-900/80 to-slate-800/80">
+        <div class="flex items-center justify-center gap-3 mb-6">
+            <span class="text-3xl">✨</span>
+            <h2 class="text-2xl md:text-3xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-purple-400">Yapay Zeka Destekli Senaryo Simülatörü</h2>
+        </div>
+        <p class="text-center text-slate-400 mb-8 max-w-4xl mx-auto">Gemini LLM kullanarak, beklenmedik durumların toplu taşıma ağına olası etkilerini simüle edin. Doğal dilde bir senaryo girin, sistem potansiyel yoğunluk değişimini tahmin etsin.</p>
+        
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
+            <div class="space-y-4">
+                <label for="scenarioInput" class="block text-sm font-medium text-cyan-300">Bir senaryo tanımlayın:</label>
+                <textarea id="scenarioInput" rows="4" class="w-full bg-slate-900 border border-slate-600 rounded-xl p-4 text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 transition-all" placeholder="Örn: Cuma akşamı Kızılay Meydanı'nda büyük bir konser var ve aniden şiddetli yağmur başladı..."></textarea>
+                
+                <button id="btnSimulate" class="w-full bg-cyan-600 hover:bg-cyan-500 text-white font-bold py-3 px-4 rounded-xl shadow-lg shadow-cyan-600/30 transition-all flex justify-center items-center gap-2">
+                    <span id="btnSimulateText">Senaryoyu Analiz Et</span>
+                    <div id="simulateLoader" class="hidden w-5 h-5 border-2 border-white border-solid rounded-full loader"></div>
+                </button>
+
+                <div id="simResultBox" class="hidden mt-4 p-5 bg-blue-900/20 border border-blue-500/30 rounded-xl">
+                    <h4 class="text-blue-300 font-semibold mb-2">Yapay Zeka Değerlendirmesi:</h4>
+                    <p id="simAnalysisText" class="text-sm text-slate-300 leading-relaxed"></p>
+                </div>
+            </div>
+
+            <div class="bg-slate-900/50 rounded-xl p-4 border border-slate-700">
+                <h4 class="text-center text-slate-300 font-medium mb-4 text-sm">Tahmini Kapasite Kullanım Oranları (%)</h4>
+                <div class="chart-container" style="height: 250px;">
+                    <canvas id="scenarioChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="grid grid-cols-1 md:grid-cols-2 gap-8">
+        <div class="glass-card rounded-2xl p-8 shadow-xl">
+            <h2 class="text-2xl font-bold mb-6 text-cyan-300">3. Sistem Sınırları & Gereksinimler</h2>
+            <div class="mb-6">
+                <h4 class="text-lg text-white mb-2">Sisteme Dahil Olanlar (İç Sınır)</h4>
+                <div class="flex flex-wrap gap-2">
+                    <span class="bg-blue-900/50 text-blue-300 px-3 py-1 rounded-full text-sm border border-blue-700/50">Tahmin Algoritmaları</span>
+                    <span class="bg-blue-900/50 text-blue-300 px-3 py-1 rounded-full text-sm border border-blue-700/50">Raporlama Arayüzü</span>
+                    <span class="bg-blue-900/50 text-blue-300 px-3 py-1 rounded-full text-sm border border-blue-700/50">Veri Ambarı (Data Warehouse)</span>
+                </div>
+            </div>
+            <div class="mb-6">
+                <h4 class="text-lg text-white mb-2">Sistem Dışında Kalanlar (Dış Sınır)</h4>
+                <div class="flex flex-wrap gap-2">
+                    <span class="bg-slate-800 text-slate-400 px-3 py-1 rounded-full text-sm border border-slate-700">Fiziksel Otobüsler</span>
+                    <span class="bg-slate-800 text-slate-400 px-3 py-1 rounded-full text-sm border border-slate-700">Bilet Satış Gişeleri</span>
+                    <span class="bg-slate-800 text-slate-400 px-3 py-1 rounded-full text-sm border border-slate-700">Trafik Işıkları</span>
+                </div>
+            </div>
+            <h4 class="text-lg text-white mb-3 mt-8 border-b border-slate-700 pb-2">Temel Fonksiyonel Gereksinimler</h4>
+            <ul class="space-y-2 text-slate-300 text-sm">
+                <li>✓ Sistem, geçmiş verilere dayanarak hat bazlı günlük yolcu sayısını tahmin etmelidir.</li>
+                <li>✓ Sistem, özel günler ve hava durumu değişkenlerini analize dahil etmelidir.</li>
+                <li>✓ Sistem yöneticileri için görsel bir dashboard (arayüz) sağlanmalıdır.</li>
+            </ul>
+        </div>
+
+        <div class="glass-card rounded-2xl p-8 shadow-xl">
+            <h2 class="text-2xl font-bold mb-6 text-cyan-300 text-center">4. Veri Modeli Kaynak Dağılımı</h2>
+            <p class="text-center text-slate-400 mb-4 text-sm">Tahmin motorunun beslendiği yapılandırılmış ve yapılandırılmamış veri setlerinin oransal ağırlıkları.</p>
+            <div class="chart-container" style="height: 280px;">
+                <canvas id="dataSourceChart"></canvas>
+            </div>
+        </div>
+    </section>
+
+    <section class="glass-card rounded-2xl p-8 shadow-xl">
+        <h2 class="text-2xl font-bold mb-6 text-cyan-300 text-center">8. Sistem Mimarisi ve Süreç Modeli</h2>
+        <p class="text-center text-slate-400 mb-10">Bileşenlerin etkileşimi ve verinin karara dönüşme süreci (BPMN/Kavramsal Mimari Özeti).</p>
+        
+        <div class="flex flex-col md:flex-row items-center justify-between gap-4">
+            <div class="bg-slate-800 border-2 border-slate-600 rounded-xl p-6 w-full md:w-1/4 text-center">
+                <div class="text-3xl mb-3">📡</div>
+                <h3 class="font-bold text-white mb-2">Veri Toplama (ETL)</h3>
+                <p class="text-xs text-slate-400">Ankarakart API, Araç Telemetri, Meteoroloji API, Takvim Verisi düzenli olarak çekilir.</p>
+            </div>
+            
+            <div class="flow-arrow transform rotate-90 md:rotate-0">➔</div>
+            
+            <div class="bg-gradient-to-br from-cyan-900 to-blue-900 border-2 border-cyan-500 rounded-xl p-6 w-full md:w-1/3 text-center shadow-[0_0_20px_rgba(6,182,212,0.3)]">
+                <div class="text-4xl mb-3">🧠</div>
+                <h3 class="font-bold text-white mb-2 text-lg">Makine Öğrenmesi Tahmin Motoru</h3>
+                <p class="text-xs text-cyan-200">Zaman serisi analizi (ARIMA, LSTM) ile durak ve hat bazında yolcu sayısı tahmini hesaplanır.</p>
+            </div>
+            
+            <div class="flow-arrow transform rotate-90 md:rotate-0">➔</div>
+            
+            <div class="bg-slate-800 border-2 border-orange-500 rounded-xl p-6 w-full md:w-1/4 text-center">
+                <div class="text-3xl mb-3">📊</div>
+                <h3 class="font-bold text-white mb-2">Karar Destek Arayüzü</h3>
+                <p class="text-xs text-slate-400">Filo planlamacılarına optimize edilmiş sefer sıklığı ve güzergah önerileri sunulur.</p>
+            </div>
+        </div>
+    </section>
+
+    <section class="grid grid-cols-1 md:grid-cols-2 gap-8">
+        <div class="glass-card rounded-2xl p-8 shadow-xl">
+            <h2 class="text-2xl font-bold mb-6 text-cyan-300">Dış Faktörlerin Talebe Etkisi (Korelasyon)</h2>
+            <p class="text-slate-400 mb-4 text-sm">Hava sıcaklığının (X ekseni) otobüs kullanım talebine (Y ekseni) etkisi. Plotly kullanılarak istatistiksel dağılım analiz edilmiştir. (Canvas rendering mode).</p>
+            <div id="plotlyScatterChart" class="plotly-container"></div>
+        </div>
+
+        <div class="glass-card rounded-2xl p-8 shadow-xl">
+            <h2 class="text-2xl font-bold mb-6 text-cyan-300">9. Tartışma: Sistemin Beklenen Etkisi</h2>
+            <p class="text-slate-400 mb-4 text-sm">Geleneksel (statik) planlama ile AT3BS uygulandıktan sonraki durumun temel KPI'lar üzerinden karşılaştırması.</p>
+            <div class="chart-container">
+                <canvas id="impactBarChart"></canvas>
+            </div>
+            <p class="mt-4 text-sm text-slate-300 leading-relaxed"><strong>Sonuç:</strong> Tasarlanan sistem, karar verme süreçlerini reaktif yaklaşımdan proaktif (tahmin edici) yaklaşıma taşır. EGO filosu verimli kullanılırken, vatandaşların duraklarda bekleme süresi minimize edilir.</p>
+        </div>
+    </section>
+</div>
+
+<script>
+// --- Gemini API Helper Functions ---
+const apiKey = ""; // API key will be injected by the environment
+const GEMINI_MODEL = "gemini-2.5-flash-preview-09-2025";
+const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${apiKey}`;
+
+async function fetchWithRetry(prompt, isJson = false, retries = 5) {
+    const payload = {
+        contents: [{ parts: [{ text: prompt }] }],
+    };
+
+    if (isJson) {
+        payload.generationConfig = {
+            responseMimeType: "application/json",
+            responseSchema: {
+                type: "OBJECT",
+                properties: {
+                    analiz: { type: "STRING" },
+                    etki_oranlari: {
+                        type: "OBJECT",
+                        properties: {
+                            M1_Metro: { type: "NUMBER" },
+                            M2_Metro: { type: "NUMBER" },
+                            M3_Metro: { type: "NUMBER" },
+                            Otobus: { type: "NUMBER" }
+                        }
+                    }
+                }
+            }
+        };
+    }
+
+    let delay = 1000;
+    for (let i = 0; i < retries; i++) {
+        try {
+            const response = await fetch(API_URL, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload)
+            });
+            if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+            const data = await response.json();
+            const textResult = data.candidates?.[0]?.content?.parts?.[0]?.text;
+            return isJson ? JSON.parse(textResult) : textResult;
+        } catch (error) {
+            if (i === retries - 1) throw error;
+            await new Promise(res => setTimeout(res, delay));
+            delay *= 2;
+        }
+    }
+}
+
+// --- Chart Data Formatting Logic ---
+function wrapLabel(label) {
+    if (label.length <= 16) return label;
+    let words = label.split(' ');
+    let lines = [];
+    let currentLine = '';
+    words.forEach(word => {
+        if ((currentLine + word).length > 16) {
+            if (currentLine) lines.push(currentLine.trim());
+            currentLine = word + ' ';
+        } else {
+            currentLine += word + ' ';
+        }
+    });
+    if (currentLine) lines.push(currentLine.trim());
+    return lines;
+}
+
+const tooltipConfig = {
+    callbacks: {
+        title: function(tooltipItems) {
+            const item = tooltipItems[0];
+            let label = item.chart.data.labels[item.dataIndex];
+            if (Array.isArray(label)) {
+                return label.join(' ');
+            } else {
+                return label;
+            }
+        }
+    }
+};
+
+Chart.defaults.color = '#94a3b8';
+Chart.defaults.font.family = "'Segoe UI', sans-serif";
+
+// --- 1. Demand Line Chart ---
+const demandLabels = ['06:00', '07:30', '09:00', '10:30', '12:00', '14:00', '16:00', '17:30', '19:00', '21:00', '23:00'];
+const demandData = [15, 85, 120, 45, 30, 35, 60, 135, 95, 25, 10];
+
+const ctxDemand = document.getElementById('demandLineChart').getContext('2d');
+new Chart(ctxDemand, {
+    type: 'line',
+    data: {
+        labels: demandLabels,
+        datasets: [{
+            label: 'Tahmini Yolcu Sayısı (Bin)',
+            data: demandData,
+            borderColor: '#06b6d4',
+            backgroundColor: 'rgba(6, 182, 212, 0.2)',
+            borderWidth: 3,
+            tension: 0.4,
+            fill: true,
+            pointBackgroundColor: '#fff',
+            pointRadius: 4
+        }]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+            tooltip: tooltipConfig,
+            legend: { position: 'top' }
+        },
+        scales: {
+            y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' } },
+            x: { grid: { color: 'rgba(255,255,255,0.05)' } }
+        }
+    }
+});
+
+// --- Gemini Feature 1: Chart Insight ---
+const btnInsightDemand = document.getElementById('btnInsightDemand');
+const divInsightDemand = document.getElementById('demandInsightResult');
+const insightLoader = document.getElementById('insightLoader');
+const insightText = document.getElementById('insightText');
+
+btnInsightDemand.addEventListener('click', async () => {
+    divInsightDemand.classList.remove('hidden');
+    insightLoader.classList.remove('hidden');
+    insightText.innerHTML = "";
+    
+    const dataString = demandLabels.map((time, index) => `${time}: ${demandData[index]} bin`).join(', ');
+    const prompt = `Sen Ankara EGO Genel Müdürlüğünde çalışan uzman bir veri analistisin. Kızılay ve Çayyolu bölgesi için tipik bir hafta içi günlük yolcu talebi verilerimiz saatlik olarak şu şekildedir: ${dataString}. Bu veriyi kısaca değerlendir. En yoğun pik saatleri belirt ve bu saatler için sefer planlamasında ne gibi önlemler alınması gerektiğini 3-4 cümlelik profesyonel bir özetle açıkla. Çıktıda sadece metin olsun.`;
+
+    try {
+        const response = await fetchWithRetry(prompt, false);
+        insightText.innerHTML = response;
+    } catch (error) {
+        insightText.innerHTML = "<span class='text-red-400'>Analiz oluşturulurken bir hata oluştu. Lütfen tekrar deneyin.</span>";
+    } finally {
+        insightLoader.classList.add('hidden');
+    }
+});
+
+
+// --- Gemini Feature 2: Scenario Simulator ---
+const ctxScenario = document.getElementById('scenarioChart').getContext('2d');
+let scenarioChartInstance = new Chart(ctxScenario, {
+    type: 'bar',
+    data: {
+        labels: ['M1 Metro', 'M2 Metro', 'M3 Metro', 'Ana Otobüs Hatları'].map(wrapLabel),
+        datasets: [{
+            label: 'Kapasite Kullanım Oranı (%)',
+            data: [75, 80, 60, 85], // Baseline data
+            backgroundColor: ['#3b82f6', '#8b5cf6', '#10b981', '#f97316'],
+            borderRadius: 4
+        }]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+            tooltip: tooltipConfig,
+            legend: { display: false }
+        },
+        scales: {
+            y: { beginAtZero: true, max: 200, grid: { color: 'rgba(255,255,255,0.05)' } },
+            x: { grid: { display: false } }
+        }
+    }
+});
+
+const btnSimulate = document.getElementById('btnSimulate');
+const btnSimulateText = document.getElementById('btnSimulateText');
+const simulateLoader = document.getElementById('simulateLoader');
+const scenarioInput = document.getElementById('scenarioInput');
+const simResultBox = document.getElementById('simResultBox');
+const simAnalysisText = document.getElementById('simAnalysisText');
+
+btnSimulate.addEventListener('click', async () => {
+    const userScenario = scenarioInput.value.trim();
+    if (!userScenario) {
+        scenarioInput.focus();
+        return;
+    }
+
+    // UI Loading state
+    btnSimulate.disabled = true;
+    btnSimulateText.innerText = "Yapay Zeka Hesaplarken Bekleyin...";
+    simulateLoader.classList.remove('hidden');
+    simResultBox.classList.add('hidden');
+
+    const prompt = `Sen Ankara ulaşım sistemleri için bir yapay zeka simülatörüsün. Şu senaryo gerçekleşti: "${userScenario}". 
+    Lütfen bu senaryonun M1 (Batıkent), M2 (Çayyolu), M3 (Törekent) metroları ve Ana Otobüs hatlarındaki yolcu kapasite kullanım oranını (yüzde üzerinden) nasıl değiştireceğini tahmin et. Normal kapasite %70-%85 civarındadır. Kritik bir durumda %150'lere çıkabilir veya kullanım düşebilir. Mantıklı tahminler yap.`;
+
+    try {
+        const resultJSON = await fetchWithRetry(prompt, true);
+        
+        // Update UI Text
+        simAnalysisText.innerText = resultJSON.analiz;
+        simResultBox.classList.remove('hidden');
+
+        // Update Chart
+        const newData = [
+            resultJSON.etki_oranlari.M1_Metro,
+            resultJSON.etki_oranlari.M2_Metro,
+            resultJSON.etki_oranlari.M3_Metro,
+            resultJSON.etki_oranlari.Otobus
+        ];
+        
+        scenarioChartInstance.data.datasets[0].data = newData;
+        // Change colors based on intensity
+        scenarioChartInstance.data.datasets[0].backgroundColor = newData.map(val => 
+            val > 100 ? '#ef4444' : (val > 80 ? '#f59e0b' : '#10b981')
+        );
+        scenarioChartInstance.update();
+
+    } catch (error) {
+        console.error("Simulation error", error);
+        simResultBox.classList.remove('hidden');
+        simAnalysisText.innerHTML = "<span class='text-red-400'>Simülasyon motoru şu anda yanıt vermiyor. Lütfen senaryoyu değiştirip tekrar deneyin.</span>";
+    } finally {
+        btnSimulate.disabled = false;
+        btnSimulateText.innerText = "Senaryoyu Analiz Et";
+        simulateLoader.classList.add('hidden');
+    }
+});
+
+
+// --- Other Static Charts (Data Source, Impact, Scatter) ---
+const rawSourceLabels = ['Ankarakart Biniş Verileri', 'Otobüs Telemetri & GPS', 'Meteoroloji ve Hava Durumu API', 'Özel Gün ve Etkinlik Takvimi', 'Trafik Yoğunluk Sensörleri'];
+const wrappedSourceLabels = rawSourceLabels.map(wrapLabel);
+
+const ctxSource = document.getElementById('dataSourceChart').getContext('2d');
+new Chart(ctxSource, {
+    type: 'doughnut',
+    data: {
+        labels: wrappedSourceLabels,
+        datasets: [{
+            data: [45, 25, 10, 10, 10],
+            backgroundColor: ['#06b6d4', '#3b82f6', '#f97316', '#8b5cf6', '#10b981'],
+            borderWidth: 0,
+            hoverOffset: 4
+        }]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        cutout: '70%',
+        plugins: {
+            tooltip: tooltipConfig,
+            legend: { position: 'right', labels: { boxWidth: 12, font: { size: 11 } } }
+        }
+    }
+});
+
+const rawImpactLabels = ['Ortalama Bekleme Süresi (Dk)', 'Sefer Maliyeti Endeksi', 'Yolcu Memnuniyet Skoru'];
+const wrappedImpactLabels = rawImpactLabels.map(wrapLabel);
+
+const ctxImpact = document.getElementById('impactBarChart').getContext('2d');
+new Chart(ctxImpact, {
+    type: 'bar',
+    data: {
+        labels: wrappedImpactLabels,
+        datasets: [
+            {
+                label: 'Mevcut Durum (Sistem Öncesi)',
+                data: [18, 100, 45],
+                backgroundColor: '#475569',
+                borderRadius: 4
+            },
+            {
+                label: 'AT3BS Sonrası (Tahmini)',
+                data: [8, 80, 85],
+                backgroundColor: '#f97316',
+                borderRadius: 4
+            }
+        ]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        indexAxis: 'y',
+        plugins: {
+            tooltip: tooltipConfig,
+            legend: { position: 'bottom' }
+        },
+        scales: {
+            x: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' } },
+            y: { grid: { display: false } }
+        }
+    }
+});
+
+const xValues = Array.from({length: 100}, () => Math.floor(Math.random() * 35) - 5);
+const yValues = xValues.map(x => {
+    let base = 50000;
+    if (x < 5 || x > 28) base += 20000;
+    return base + (Math.random() * 15000 - 7500);
+});
+
+const trace1 = {
+    x: xValues,
+    y: yValues,
+    mode: 'markers',
+    type: 'scattergl',
+    marker: { size: 8, color: '#3b82f6', opacity: 0.7, line: {width: 1, color: '#0f172a'} }
+};
+
+const layout = {
+    paper_bgcolor: 'rgba(0,0,0,0)',
+    plot_bgcolor: 'rgba(0,0,0,0)',
+    margin: { l: 50, r: 20, t: 20, b: 40 },
+    xaxis: { title: 'Sıcaklık (°C)', color: '#94a3b8', gridcolor: 'rgba(255,255,255,0.05)' },
+    yaxis: { title: 'Günlük Yolcu', color: '#94a3b8', gridcolor: 'rgba(255,255,255,0.05)' },
+    font: { family: "'Segoe UI', sans-serif", color: '#94a3b8' }
+};
+
+Plotly.newPlot('plotlyScatterChart', [trace1], layout, {displayModeBar: false});
+
+</script>
+</body>
+</html>
